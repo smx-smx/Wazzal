@@ -10,12 +10,16 @@
 #pragma once
 #endif // _MSC_VER > 1000
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN		// Exclude rarely-used stuff from Windows headers
 
 //#pragma comment(lib, "winmm.lib")
 #include <windows.h>
 #include <mmsystem.h>
 #include <mmreg.h>
+#else
+#include "platform/win32_compat.h"
+#endif
 
 // TODO: reference additional headers your program requires here
 

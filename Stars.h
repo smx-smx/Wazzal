@@ -7,6 +7,7 @@
 #endif // _MSC_VER > 1000
 
 #include "resource.h"
+#ifdef _WIN32
 #include <windowsx.h>
 #include <mmsystem.h>
 #include <d3d9.h>
@@ -18,12 +19,21 @@
 #include <tchar.h>
 #include <string>
 #include <stdexcept>
-#include <string>
 #include <dshow.h>
 #include <malloc.h>
 #include <mmreg.h>
 #include "dsutil.h"
 #include "dxutil.h"
+#else
+#include "platform/d3d9_gl.h"
+#include "platform/dinput_sdl.h"
+#include "platform/audio_sdl.h"
+#include "platform/platform_sdl.h"
+#include <stdio.h>
+#include "func.h"
+#include <string>
+#include <stdexcept>
+#endif
 using namespace std;
 
 
@@ -40,10 +50,12 @@ using namespace std;
 #define D3DFVF_WVERTEX (D3DFVF_XYZ|D3DFVF_NORMAL | D3DFVF_TEX1|D3DFVF_TEXCOORDSIZE2(0))
 
 
+#ifdef _WIN32
 #pragma comment(lib, "d3d9.lib")
 #pragma comment(lib, "dinput8.lib")
 #pragma comment(lib, "Strmiids.lib")
 #pragma comment(lib, "dsound.lib")
+#endif
 
 
 	struct vvertex {

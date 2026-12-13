@@ -21,8 +21,13 @@ float master_volume=0.85f;
 #define sqr(x)				((x)*(x))
 static const float pi = 3.1415926535897932384626433832795f;
 inline DWORD FtoDW( FLOAT f ) { return *((DWORD*)&f); }
-#define SAFEDELETEARRAY(x) if (x) { delete[] x; x = NULL; x; }
+#define SAFEDELETEARRAY(x) if (x) { delete[] x; x = NULL; }
+#ifdef _WIN32
 #define WM_GRAPHNOTIFY  WM_APP + 1
+#else
+#include <unistd.h>
+#include <libgen.h>
+#endif
 
 
 // Global Variables:
@@ -32,6 +37,7 @@ TCHAR szWindowClass[MAX_LOADSTRING];								// The title bar text
 HWND hWnd;
 bool windowed_mode = false;		// -windowed command line switch
 
+#ifdef _WIN32
 // Foward declarations of functions included in this code module:
 ATOM				MyRegisterClass(HINSTANCE hInstance);
 BOOL				InitInstance(HINSTANCE, int);
@@ -380,6 +386,101 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
    }
    return 0;
 }
+#else
+static void ApplyWindowStyle(void)
+{
+	if (windowed_mode) {
+		while (ShowCursor(TRUE) < 0) { }
+	} else {
+		while (ShowCursor(FALSE) >= 0) { }
+	}
+}
+
+static void ApplyDeviceCursor(void)
+{
+	cursor_shown = false;
+	if (windowed_mode) {
+		while (ShowCursor(TRUE) < 0) { }
+	} else {
+		while (ShowCursor(FALSE) >= 0) { }
+	}
+}
+
+static bool LocateDataDirectory(void)
+{
+	if (access("models/mat.3dw", R_OK) == 0) {
+		return true;
+	}
+	char exePath[4096];
+	ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
+	if (len > 0) {
+		exePath[len] = '\0';
+		char dirBuf[4096];
+		strncpy(dirBuf, exePath, sizeof(dirBuf) - 1);
+		dirBuf[sizeof(dirBuf) - 1] = '\0';
+		char* exeDir = dirname(dirBuf);
+
+		char candidate[4096];
+		snprintf(candidate, sizeof(candidate), "%s/models/mat.3dw", exeDir);
+		if (access(candidate, R_OK) == 0 && chdir(exeDir) == 0) {
+			return true;
+		}
+		snprintf(candidate, sizeof(candidate), "%s/../models/mat.3dw", exeDir);
+		if (access(candidate, R_OK) == 0) {
+			char parentDir[4096];
+			snprintf(parentDir, sizeof(parentDir), "%s/..", exeDir);
+			if (chdir(parentDir) == 0) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void startApplication(HINSTANCE hInstance)
+{
+	(void)hInstance;
+	srand((unsigned int)time(NULL));
+
+	init();
+
+	m_LastTime = GetTickCount();
+	while (!quittaos) {
+		if (!Platform_PollEvents(&mouse_button_0, &mouse_button_1)) {
+			end_game = true;
+		}
+		windowed_mode = Platform_IsWindowed();
+
+		luekeyb();
+		if (end_game) {
+			break;
+		}
+		if (!quittaos) {
+			Render();
+			m_pDevice->Present(NULL, NULL, NULL, NULL);
+			mouse_button_was_0 = mouse_button_0;
+			mouse_button_was_1 = mouse_button_1;
+		}
+	}
+	CleanUp();
+}
+
+int main(int argc, char** argv)
+{
+	for (int i = 1; i < argc; ++i) {
+		if (strstr(argv[i], "-window") != NULL || strstr(argv[i], "/window") != NULL) {
+			windowed_mode = true;
+		}
+	}
+	if (!LocateDataDirectory()) {
+		fprintf(stderr, "Wazzal: could not find game data (models/mat.3dw).\n"
+		                "Run Wazzal from the directory containing models/, textures/, and sound/.\n");
+		return 1;
+	}
+	startApplication(NULL);
+	return 0;
+}
+#endif
 
 //ohjelman alustus
 void init(void)
@@ -404,9 +505,11 @@ void init(void)
 
 	
 	//randomgeneraattori(en löytäny käskyä)	
+#ifdef _WIN32
 	for (q=0; q<(int)GetTickCount()/100; q++){		
 		rand();
 	}
+#endif
 
 	
 
@@ -11910,6 +12013,7 @@ void new_game(void){//starts a new game
 
 }
 
+#ifdef _WIN32
 HRESULT SwapSourceFilter(int song_number)
 {
     HRESULT hr = S_OK;
@@ -12097,6 +12201,28 @@ HRESULT HandleGraphEvent(void)
     }
     return hr;
 }
+#else
+HRESULT SwapSourceFilter(int song_number)
+{
+	music_playing = song_number;
+	return LinuxMusic_LoadAndPlay(song_number);
+}
+
+HRESULT GraphInit(void)
+{
+	HRESULT hr = LinuxMusic_Init(&g_pMediaControl, &g_pMediaSeeking);
+	if (FAILED(hr))
+		return hr;
+	return SwapSourceFilter(0);
+}
+
+HRESULT HandleGraphEvent(void)
+{
+	int music_number = randInt(0, 2);
+	while (music_number == music_playing) music_number = randInt(0, 2);
+	return SwapSourceFilter(music_number);
+}
+#endif
 void playsound(int number,float volume,float soundx,float soundz,float listenerx,float listenerz){//plays a sound
 	if(!options[5])return;
 	if(!sound_initialized)return;

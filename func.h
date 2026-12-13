@@ -9,15 +9,17 @@
 #pragma once
 #endif // _MSC_VER > 1000
 */
+#ifdef _WIN32
 #include <d3d9.h>
 #include <d3dx9.h>
 #include <dinput.h>
-#include <stdio.h>
-
-
-
 #pragma comment(lib, "dxguid.lib")
 #pragma comment(lib, "dinput8.lib")
+#else
+#include "platform/d3d9_gl.h"
+#include "platform/dinput_sdl.h"
+#endif
+#include <stdio.h>
 
 
 //-----------------------------------------------------------------------------
