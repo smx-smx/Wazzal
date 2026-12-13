@@ -2038,6 +2038,17 @@ void luekeyb(void)
 		   }
 	//ship capturing
 	case 3:{
+			//esc
+			if (!KEYDOWN(buffer,  DIK_ESCAPE )&&KEYDOWN(buffer2,  DIK_ESCAPE)){
+				menu_return_pelivaihe=pelivaihe;
+				menu_return_pelivaihe2=pelivaihe2;
+				pelivaihe=7;
+				pelivaihe2=5;
+				selected_left_menu=0;
+				focus=0;
+				pelinopeus=1.0f;
+				break;
+			}
 			//right
 			if (KEYDOWN(buffer,  DIK_RIGHT )){
 				capture_man[0].right=true;
@@ -9402,8 +9413,8 @@ void render_capture(void){//renders the capture scene
 				bullet[a].position.x=capture_man[q].x+sinf(2.4f+capture_man[q].rotatex)*30*man_size;
 				bullet[a].position.y=0;
 				bullet[a].position.z=capture_man[q].z+cosf(2.4f+capture_man[q].rotatex)*30*man_size;						
-				bullet[q].position2.x=bullet[q].position.x;
-				bullet[q].position2.z=bullet[q].position.z;
+				bullet[a].position2.x=bullet[a].position.x;
+				bullet[a].position2.z=bullet[a].position.z;
 				bullet[a].rotate.x=capture_man[q].rotatex;
 				bullet[a].rotate.y=0;
 				bullet[a].rotate.z=0;
@@ -9516,6 +9527,10 @@ void render_capture(void){//renders the capture scene
 		bullet[q].position2.z=bullet[q].position.z;
 		bullet[q].position.x=bullet[q].position.x+bullet[q].movement.x*elapsed*pelinopeus;		
 		bullet[q].position.z=bullet[q].position.z+bullet[q].movement.z*elapsed*pelinopeus;	
+		if((bullet[q].position.x<-560)||(bullet[q].position.x>590)||(bullet[q].position.z<-720)||(bullet[q].position.z>720)){
+			bullet[q].dead=true;
+			continue;
+		}
 		
 		matriisi->LoadIdentity();	
 		matriisi->TranslateLocal(bullet[q].position.x,0,bullet[q].position.z);	
@@ -9559,13 +9574,13 @@ void render_capture(void){//renders the capture scene
 
 	//who wins
 	if(pelivaihe2==0){
-		//defender wins
-		if((sides[0]<=0)&&(sides[1]>0)){
+		//defender wins (including mutual elimination)
+		if(sides[0]<=0){
 			pelivaihe2=2;
 			capture_end_timer=4000;
 		}
 		//attacker wins
-		if((sides[1]<=0)&&(sides[0]>0)){
+		else if(sides[1]<=0){
 			pelivaihe2=1;
 			capture_end_timer=4000;
 		}
@@ -9573,7 +9588,8 @@ void render_capture(void){//renders the capture scene
 	//end capture
 	if((pelivaihe2==1)||(pelivaihe2==2)){
 		capture_end_timer=capture_end_timer-elapsed*pelinopeus;
-		if(capture_end_timer<0){			
+		if(capture_end_timer<0){
+			pelinopeus=1.0f;
 			//take ship
 			if(pelivaihe2==1){				
 				edit_shipslot(2);
