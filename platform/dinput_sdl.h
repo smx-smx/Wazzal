@@ -96,10 +96,27 @@
 #define DIK_NUMPAD3         0x51
 #define DIK_NUMPAD0         0x52
 #define DIK_DECIMAL         0x53
+#define DIK_OEM_102         0x56
 #define DIK_F11             0x57
 #define DIK_F12             0x58
+#define DIK_F13             0x64
+#define DIK_F14             0x65
+#define DIK_F15             0x66
+#define DIK_KANA            0x70
+#define DIK_ABNT_C1         0x73
+#define DIK_CONVERT         0x79
+#define DIK_NOCONVERT       0x7B
+#define DIK_YEN             0x7D
+#define DIK_NUMPADEQUALS    0x8D
+#define DIK_PREVTRACK       0x90
 #define DIK_NUMPADENTER     0x9C
 #define DIK_RCONTROL        0x9D
+#define DIK_MUTE            0xA0
+#define DIK_PLAYPAUSE       0xA2
+#define DIK_MEDIASTOP       0xA4
+#define DIK_VOLUMEDOWN      0xAE
+#define DIK_VOLUMEUP        0xB0
+#define DIK_NUMPADCOMMA     0xB3
 #define DIK_DIVIDE          0xB5
 #define DIK_SYSRQ           0xB7
 #define DIK_RMENU           0xB8
@@ -114,6 +131,10 @@
 #define DIK_NEXT            0xD1
 #define DIK_INSERT          0xD2
 #define DIK_DELETE          0xD3
+#define DIK_LWIN            0xDB
+#define DIK_RWIN            0xDC
+#define DIK_APPS            0xDD
+#define DIK_NEXTTRACK       0x99
 
 typedef struct _DIDATAFORMAT {
     DWORD dwSize;
