@@ -29,8 +29,8 @@ struct CapturePillar {
 	float r;
 };
 static const CapturePillar kCapturePillars[2] = {
-	{   36.0f,   21.0f, 195.0f }, // Central hazard-ring reactor cap
-	{ -421.0f, -434.0f, 194.0f }  // Bottom-right reactor cap
+	{ -36.0f, -21.0f, 195.0f }, // Central hazard-ring reactor cap
+	{ 421.0f, 434.0f, 194.0f }  // Bottom-right reactor cap
 };
 
 static void CapturePushOutOfPillars(float &x, float &z, float bodyRad)
@@ -2065,7 +2065,7 @@ void luekeyb(void)
 								capture_man[q].dead=false;
 								capture_man[q].energy=130;
 								capture_man[q].guntime=0;
-								capture_man[q].x=(float)(-220 + q*220) + randDouble(-40,40);
+								capture_man[q].x=(float)(-320 + q*180) + randDouble(-25,25);
 								capture_man[q].z=580;
 								CapturePushOutOfPillars(capture_man[q].x, capture_man[q].z, 22.0f);
 								capture_man[q].side=0;
@@ -2086,7 +2086,7 @@ void luekeyb(void)
 								capture_man[q].dead=false;
 								capture_man[q].energy=45;
 								capture_man[q].guntime=randDouble(-400,0);
-								capture_man[q].x=-160.0f + (560.0f * (float)idx) / (float)(defender_count > 1 ? defender_count - 1 : 1) + randDouble(-25,25);
+								capture_man[q].x=-360.0f + (720.0f * (float)idx) / (float)(defender_count > 1 ? defender_count - 1 : 1) + randDouble(-25,25);
 								capture_man[q].z=-500.0f + randDouble(-20,30);
 								CapturePushOutOfPillars(capture_man[q].x, capture_man[q].z, 22.0f);
 								capture_man[q].side=1;
@@ -9355,8 +9355,9 @@ void render_capture(void){//renders the capture scene
 
 	const float capHalfH = 1000.0f / 1.7320508f; // 1000 * tan(30 deg)
 	const float capHalfW = capHalfH * aspect;
-	float capAimX = (384.0f - capMouseY) * (capHalfH / 384.0f);
-	float capAimZ = (512.0f - capMouseX) * (capHalfW / 512.0f);
+	// Camera basis: +X_screen = +Z_world, +Y_screen(up) = -X_world
+	float capAimX = (capMouseY - 384.0f) * (capHalfH / 384.0f);
+	float capAimZ = (capMouseX - 512.0f) * (capHalfW / 512.0f);
 
 	//think (AI for every crewman except the currently player-controlled one)
 	float aiMoveX[100];
@@ -9484,13 +9485,13 @@ void render_capture(void){//renders the capture scene
 		//move
 		bool moved = false;
 		if (q == capture_player){
-			// Direct 8-way screen-aligned movement (+X is screen up, -Z is screen right).
+			// Direct 8-way screen-aligned movement (-X is screen up, +Z is screen right).
 			float mvX = 0.0f;
 			float mvZ = 0.0f;
-			if (capture_man[q].up)    mvX += 1.0f;
-			if (capture_man[q].down)  mvX -= 1.0f;
-			if (capture_man[q].left)  mvZ += 1.0f;
-			if (capture_man[q].right) mvZ -= 1.0f;
+			if (capture_man[q].up)    mvX -= 1.0f;
+			if (capture_man[q].down)  mvX += 1.0f;
+			if (capture_man[q].left)  mvZ -= 1.0f;
+			if (capture_man[q].right) mvZ += 1.0f;
 			float mvLen = sqrtf(mvX * mvX + mvZ * mvZ);
 			if (mvLen > 0.001f){
 				float spd = 0.36f * elapsed * pelinopeus * man_size;
@@ -9769,8 +9770,8 @@ void render_capture(void){//renders the capture scene
 	// HUD: per-unit health numbers (matching battle mode) and top status bar.
 	for (q = 0; q < 100; q++){
 		if (capture_man[q].dead) continue;
-		float sx = 512.0f - capture_man[q].z * (512.0f / capHalfW);
-		float sy = 384.0f - capture_man[q].x * (384.0f / capHalfH);
+		float sx = 512.0f + capture_man[q].z * (512.0f / capHalfW);
+		float sy = 384.0f + capture_man[q].x * (384.0f / capHalfH);
 		int hp = (int)capture_man[q].energy;
 		if (hp < 0) hp = 0;
 		sprintf(temprivi, "%d", hp);
