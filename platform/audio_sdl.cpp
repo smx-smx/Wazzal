@@ -238,21 +238,23 @@ HRESULT CSound::Play(DWORD dwPriority, DWORD dwFlags, float volume) {
 
     SDL_LockAudioDevice(g_audioDev);
 
-    // Enforce per-sound concurrency cap (replace oldest voice for this sound if full).
+    // Match DirectSound CSound::Play() / GetFreeBuffer() behavior (dsutil.cpp):
+    // IDirectSoundBuffer::Play() on an already-playing buffer does NOT restart
+    // playback from sample 0—it only updates its volume and lets it finish.
+    // Stealing/restarting mid-sample causes rapid-fire weapons (e.g. flamer /
+    // laser drill) to buzz like a chainsaw instead of cycling smoothly.
     DWORD activeForThis = 0;
-    size_t oldestIdx = 0;
-    bool foundOldest = false;
+    size_t lastIdx = 0;
     for (size_t i = 0; i < g_voices.size(); ++i) {
         if (g_voices[i].sound == this) {
-            if (!foundOldest) {
-                oldestIdx = i;
-                foundOldest = true;
-            }
+            lastIdx = i;
             activeForThis++;
         }
     }
-    if (activeForThis >= m_maxVoices && foundOldest) {
-        g_voices.erase(g_voices.begin() + (ptrdiff_t)oldestIdx);
+    if (activeForThis >= m_maxVoices) {
+        g_voices[lastIdx].volume = linearGain;
+        SDL_UnlockAudioDevice(g_audioDev);
+        return S_OK;
     }
 
     ActiveVoice v;
