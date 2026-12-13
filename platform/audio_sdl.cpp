@@ -6,6 +6,7 @@
 #include <SDL.h>
 #include <mpg123.h>
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <vector>
@@ -33,8 +34,19 @@ bool                     g_musicFinished  = false;
 bool                     g_musicLoaded    = false;
 std::vector<ActiveVoice> g_voices;
 std::vector<int16_t>     g_musicChunk;
+std::vector<float>       g_sfxBuf;
+float                    g_dcPrevIn[2]  = { 0.0f, 0.0f };
+float                    g_dcPrevOut[2] = { 0.0f, 0.0f };
 
-static int16_t ClampS16(int32_t v) {
+static int16_t FloatToS16SoftClip(float x) {
+    // Linear up to 0.9, smooth tanh knee above 0.9 to prevent harsh saturation.
+    const float thresh = 0.9f;
+    if (x > thresh) {
+        x = thresh + (1.0f - thresh) * tanhf((x - thresh) / (1.0f - thresh));
+    } else if (x < -thresh) {
+        x = -thresh + (1.0f - thresh) * tanhf((x + thresh) / (1.0f - thresh));
+    }
+    int32_t v = (int32_t)(x * 32767.0f);
     if (v > 32767) return 32767;
     if (v < -32768) return -32768;
     return (int16_t)v;
@@ -48,7 +60,8 @@ static void SDLCALL AudioCallback(void* userdata, Uint8* stream, int len) {
     size_t sampleCount = (size_t)len / sizeof(int16_t);
     if (sampleCount == 0) return;
 
-    // 1. Mix streaming MP3 music if active.
+    // 1. Decode streaming MP3 music into g_musicChunk if active.
+    size_t musicSamples = 0;
     if (g_musicPlaying && g_mpgHandle && g_musicLoaded) {
         if (g_musicChunk.size() < sampleCount) {
             g_musicChunk.resize(sampleCount);
@@ -70,13 +83,16 @@ static void SDLCALL AudioCallback(void* userdata, Uint8* stream, int len) {
                 break;
             }
         }
-        size_t samplesRead = totalRead / sizeof(int16_t);
-        for (size_t i = 0; i < samplesRead; ++i) {
-            out[i] = g_musicChunk[i];
-        }
+        musicSamples = totalRead / sizeof(int16_t);
     }
 
-    // 2. Mix active sound effect voices.
+    // 2. Sum active sound effect voices in float.
+    if (g_sfxBuf.size() < sampleCount) {
+        g_sfxBuf.resize(sampleCount);
+    }
+    memset(&g_sfxBuf[0], 0, sampleCount * sizeof(float));
+
+    const float invS16 = 1.0f / 32768.0f;
     for (size_t v = 0; v < g_voices.size(); ) {
         ActiveVoice& voice = g_voices[v];
         const int16_t* src = voice.sound ? voice.sound->Samples() : NULL;
@@ -88,10 +104,9 @@ static void SDLCALL AudioCallback(void* userdata, Uint8* stream, int len) {
 
         size_t avail = srcLen - voice.samplePos;
         size_t toMix = avail < sampleCount ? avail : sampleCount;
-        float vol = voice.volume;
+        float gain = voice.volume * invS16;
         for (size_t i = 0; i < toMix; ++i) {
-            int32_t mixed = (int32_t)out[i] + (int32_t)((float)src[voice.samplePos + i] * vol);
-            out[i] = ClampS16(mixed);
+            g_sfxBuf[i] += (float)src[voice.samplePos + i] * gain;
         }
         voice.samplePos += toMix;
         if (voice.samplePos >= srcLen) {
@@ -99,6 +114,21 @@ static void SDLCALL AudioCallback(void* userdata, Uint8* stream, int len) {
         } else {
             ++v;
         }
+    }
+
+    // 3. Remove sub-audible DC offsets from the SFX bus (e.g. sound3.wav's large
+    // positive ramp) via a ~25 Hz 1st-order high-pass filter, then combine with
+    // music and soft-limit to 16-bit PCM.
+    const float kDcR = 0.9965f;
+    for (size_t i = 0; i < sampleCount; ++i) {
+        int ch = (int)(i & 1);
+        float sfxIn = g_sfxBuf[i];
+        float sfxOut = sfxIn - g_dcPrevIn[ch] + kDcR * g_dcPrevOut[ch];
+        g_dcPrevIn[ch] = sfxIn;
+        g_dcPrevOut[ch] = sfxOut;
+
+        float mus = (i < musicSamples) ? ((float)g_musicChunk[i] * invS16) : 0.0f;
+        out[i] = FloatToS16SoftClip(mus + sfxOut);
     }
 }
 
@@ -203,6 +233,9 @@ HRESULT CSound::Play(DWORD dwPriority, DWORD dwFlags, float volume) {
     if (volume < 0.0f) volume = 0.0f;
     if (volume > 1.0f) volume = 1.0f;
 
+    // Match DirectSound SetVolume((1 - volume) * (-10000)) -> -100 dB..0 dB.
+    float linearGain = (volume <= 0.0f) ? 0.0f : powf(10.0f, -5.0f * (1.0f - volume));
+
     SDL_LockAudioDevice(g_audioDev);
 
     // Enforce per-sound concurrency cap (replace oldest voice for this sound if full).
@@ -225,7 +258,7 @@ HRESULT CSound::Play(DWORD dwPriority, DWORD dwFlags, float volume) {
     ActiveVoice v;
     v.sound = this;
     v.samplePos = 0;
-    v.volume = volume;
+    v.volume = linearGain;
     g_voices.push_back(v);
 
     SDL_UnlockAudioDevice(g_audioDev);
