@@ -1026,7 +1026,8 @@ public:
         if (vw <= 0 || vh <= 0) return E_FAIL;
 
         std::vector<DWORD> raw((size_t)vw * (size_t)vh);
-        glReadBuffer(GL_FRONT);
+        glFinish();
+        glReadBuffer(GL_BACK);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(vx, vy, vw, vh, GL_BGRA, GL_UNSIGNED_BYTE, &raw[0]);
 
