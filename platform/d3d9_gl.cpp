@@ -50,7 +50,7 @@ static float DWtoF(DWORD dw) {
 }
 
 static void MatrixIdentity(D3DXMATRIX* pOut) {
-    memset(pOut, 0, sizeof(D3DMATRIX));
+    memset(static_cast<D3DMATRIX*>(pOut), 0, sizeof(D3DMATRIX));
     pOut->_11 = pOut->_22 = pOut->_33 = pOut->_44 = 1.0f;
 }
 
@@ -168,7 +168,7 @@ HRESULT WINAPI D3DXMatrixPerspectiveFovLH(D3DXMATRIX* pOut, FLOAT fovy, FLOAT as
     float h = 1.0f / tanf(fovy * 0.5f);
     float w = h / aspect;
 
-    memset(pOut, 0, sizeof(D3DMATRIX));
+    memset(static_cast<D3DMATRIX*>(pOut), 0, sizeof(D3DMATRIX));
     pOut->_11 = w;
     pOut->_22 = h;
     pOut->_33 = zf / (zf - zn);
@@ -263,7 +263,7 @@ public:
         float sy = sinf(yaw), cy = cosf(yaw);
 
         D3DXMATRIX m;
-        memset(&m, 0, sizeof(D3DMATRIX));
+        memset(static_cast<D3DMATRIX*>(&m), 0, sizeof(D3DMATRIX));
         m._11 = cr * cy + sr * sp * sy;
         m._12 = sr * cp;
         m._13 = -cr * sy + sr * sp * cy;

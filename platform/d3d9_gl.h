@@ -332,7 +332,7 @@ struct D3DXPLANE {
 
 struct D3DXMATRIX : public D3DMATRIX {
     D3DXMATRIX() {}
-    D3DXMATRIX(const D3DMATRIX& mat) { memcpy(this, &mat, sizeof(D3DMATRIX)); }
+    D3DXMATRIX(const D3DMATRIX& mat) { memcpy(static_cast<D3DMATRIX*>(this), &mat, sizeof(D3DMATRIX)); }
     D3DXMATRIX(FLOAT m00, FLOAT m01, FLOAT m02, FLOAT m03,
                FLOAT m10, FLOAT m11, FLOAT m12, FLOAT m13,
                FLOAT m20, FLOAT m21, FLOAT m22, FLOAT m23,
@@ -343,7 +343,7 @@ struct D3DXMATRIX : public D3DMATRIX {
         _41 = m30; _42 = m31; _43 = m32; _44 = m33;
     }
     D3DXMATRIX& operator=(const D3DMATRIX& mat) {
-        memcpy(this, &mat, sizeof(D3DMATRIX));
+        memcpy(static_cast<D3DMATRIX*>(this), &mat, sizeof(D3DMATRIX));
         return *this;
     }
     FLOAT& operator()(UINT row, UINT col) { return m[row][col]; }
