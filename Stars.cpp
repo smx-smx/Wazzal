@@ -21,6 +21,74 @@ float master_volume=0.85f;
 #define sqr(x)				((x)*(x))
 static const float pi = 3.1415926535897932384626433832795f;
 inline DWORD FtoDW( FLOAT f ) { return *((DWORD*)&f); }
+
+// Circular reactor pillars in textures/pic2.bmp (world coordinates on y = 0).
+struct CapturePillar {
+	float x;
+	float z;
+	float r;
+};
+static const CapturePillar kCapturePillars[2] = {
+	{   36.0f,   21.0f, 195.0f }, // Central hazard-ring reactor cap
+	{ -421.0f, -434.0f, 194.0f }  // Bottom-right reactor cap
+};
+
+static void CapturePushOutOfPillars(float &x, float &z, float bodyRad)
+{
+	for (int i = 0; i < 2; ++i) {
+		float dx = x - kCapturePillars[i].x;
+		float dz = z - kCapturePillars[i].z;
+		float minDist = kCapturePillars[i].r + bodyRad;
+		float distSq = dx * dx + dz * dz;
+		if (distSq < minDist * minDist) {
+			float dist = sqrtf(distSq);
+			if (dist > 0.001f) {
+				x = kCapturePillars[i].x + (dx / dist) * minDist;
+				z = kCapturePillars[i].z + (dz / dist) * minDist;
+			} else {
+				x = kCapturePillars[i].x + minDist;
+			}
+		}
+	}
+	if (x < -455.0f) x = -455.0f;
+	if (x >  500.0f) x =  500.0f;
+	if (z < -540.0f) z = -540.0f;
+	if (z >  620.0f) z =  620.0f;
+}
+
+static bool CaptureSegmentHitsPillar(float x1, float z1, float x2, float z2,
+                                     float *hitX, float *hitZ)
+{
+	float vx = x2 - x1;
+	float vz = z2 - z1;
+	float segLenSq = vx * vx + vz * vz;
+	for (int i = 0; i < 2; ++i) {
+		float cx = kCapturePillars[i].x;
+		float cz = kCapturePillars[i].z;
+		float r  = kCapturePillars[i].r;
+		float t = 0.0f;
+		if (segLenSq > 1e-6f) {
+			t = ((cx - x1) * vx + (cz - z1) * vz) / segLenSq;
+			if (t < 0.0f) t = 0.0f;
+			if (t > 1.0f) t = 1.0f;
+		}
+		float px = x1 + t * vx;
+		float pz = z1 + t * vz;
+		float dx = px - cx;
+		float dz = pz - cz;
+		if (dx * dx + dz * dz <= r * r) {
+			if (hitX) *hitX = px;
+			if (hitZ) *hitZ = pz;
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool CaptureHasLineOfSight(float x1, float z1, float x2, float z2)
+{
+	return !CaptureSegmentHitsPillar(x1, z1, x2, z2, NULL, NULL);
+}
 #define SAFEDELETEARRAY(x) if (x) { delete[] x; x = NULL; }
 #ifdef _WIN32
 #define WM_GRAPHNOTIFY  WM_APP + 1
@@ -1997,27 +2065,37 @@ void luekeyb(void)
 								capture_man[q].dead=false;
 								capture_man[q].energy=130;
 								capture_man[q].guntime=0;
-								capture_man[q].x=randInt(-300,300);
-								capture_man[q].z=650;
+								capture_man[q].x=(float)(-220 + q*220) + randDouble(-40,40);
+								capture_man[q].z=580;
+								CapturePushOutOfPillars(capture_man[q].x, capture_man[q].z, 22.0f);
 								capture_man[q].side=0;
 								capture_man[q].legtimer=randDouble(0,1);		
 								capture_man[q].leg=randInt(0,2);
+								capture_man[q].target=-1;
 								capture_man[q].targettimer=0;
-								capture_man[q].uptimer=0;
+								capture_man[q].uptimer=randDouble(500,1500);
+								capture_man[q].up_or_down=(q%2==0)?1:-1;
 								capture_man[q].left_right_timer=0;
 								capture_man[q].rotatex=pi/2;
 							}
-							for(q=5;q<11;q++){
+							int defender_count = 3 + shipslot_battle[0].ship_basea.threat;
+							if (defender_count < 4) defender_count = 4;
+							if (defender_count > 8) defender_count = 8;
+							for(q=5;q<5+defender_count;q++){
+								int idx = q - 5;
 								capture_man[q].dead=false;
 								capture_man[q].energy=45;
-								capture_man[q].guntime=0;
-								capture_man[q].x=randInt(-300,300);
-								capture_man[q].z=-650;
+								capture_man[q].guntime=randDouble(-400,0);
+								capture_man[q].x=-160.0f + (560.0f * (float)idx) / (float)(defender_count > 1 ? defender_count - 1 : 1) + randDouble(-25,25);
+								capture_man[q].z=-500.0f + randDouble(-20,30);
+								CapturePushOutOfPillars(capture_man[q].x, capture_man[q].z, 22.0f);
 								capture_man[q].side=1;
 								capture_man[q].legtimer=randDouble(0,1);
 								capture_man[q].leg=randInt(0,2);
+								capture_man[q].target=-1;
 								capture_man[q].targettimer=0;
-								capture_man[q].uptimer=0;
+								capture_man[q].uptimer=randDouble(500,1500);
+								capture_man[q].up_or_down=(idx%2==0)?1:-1;
 								capture_man[q].left_right_timer=0;		
 								capture_man[q].rotatex=-pi/2;
 							}
@@ -9281,109 +9359,112 @@ void render_capture(void){//renders the capture scene
 	float capAimZ = (512.0f - capMouseX) * (capHalfW / 512.0f);
 
 	//think (AI for every crewman except the currently player-controlled one)
+	float aiMoveX[100];
+	float aiMoveZ[100];
+	memset(aiMoveX, 0, sizeof(aiMoveX));
+	memset(aiMoveZ, 0, sizeof(aiMoveZ));
+
 	for (q=0; q<100; q++){
 		if(q==capture_player)continue;
 		if(capture_man[q].dead)continue;
 		capture_man[q].targettimer=capture_man[q].targettimer-elapsed*pelinopeus;
 		capture_man[q].uptimer=capture_man[q].uptimer-elapsed*pelinopeus;
-		capture_man[q].left_right_timer=capture_man[q].left_right_timer-elapsed*pelinopeus;
+		capture_man[q].left=false;
+		capture_man[q].right=false;
+		capture_man[q].up=false;
+		capture_man[q].down=false;
+		capture_man[q].space=false;
 
-		//find new target
-		if(capture_man[q].targettimer<0){
-			capture_man[q].targettimer=5000;
-			capture_man[q].target=-1;
-			capture_man[q].targetfar=-1;
-			capture_man[q].left=false;
-			capture_man[q].right=false;
-			capture_man[q].left_right_timer=-1;
-
-
-			//random target
-			capture_man[q].target=-1;
-			d=0;
-			while((capture_man[q].target==-1)&&(d<100)){
-				a=randInt(0,100);
-				
-				d++;
-				if(capture_man[a].dead)continue;
-				if(capture_man[a].side==capture_man[q].side)continue;
-				//if(a==q)continue;
-				capture_man[q].target=a;
-			}
-			capture_man[q].targetfar=-1;
-			d=0;
-			while((capture_man[q].targetfar==-1)&&(d<100)){
-				a=randInt(0,100);
-				d++;
-				if(capture_man[a].dead)continue;
-				if(capture_man[a].side==capture_man[q].side)continue;
-				if(a==q)continue;
-				capture_man[q].targetfar=a;
-			}
-		}
-		
-		if(capture_man[q].target==-1){capture_man[q].targettimer=-1;continue;}
-
-		//if target is dead
-		if(capture_man[capture_man[q].target].dead)capture_man[q].targettimer=-1;
-
-		//if target is too close
-		if(sqr(capture_man[capture_man[q].target].x-capture_man[q].x)+sqr(capture_man[capture_man[q].target].z-capture_man[q].z)<1.5f*10000){
-			capture_man[q].uptimer=randDouble(1000,2000);
-			capture_man[q].up_or_down=-1;
-		}
-		//if target is too far
-		if(sqr(capture_man[capture_man[q].target].x-capture_man[q].x)+sqr(capture_man[capture_man[q].target].z-capture_man[q].z)>15.0f*10000){
-			capture_man[q].uptimer=randDouble(1000,2000);
-			capture_man[q].up_or_down=1;
-		}
-
-		
-
-		
-			//target is to left or right
-			float dq=-atan2f(capture_man[q].z-capture_man[capture_man[q].target].z,capture_man[q].x-capture_man[capture_man[q].target].x);
-			float temp2=capture_man[q].rotatex;
-			if(capture_man[q].rotatex-dq>pi)temp2=temp2-pi*2;
-			if(dq-capture_man[q].rotatex>pi)dq=dq-pi*2;
-					
-						int negaatio=1;
-						if (dq<temp2)
-							negaatio=-1;
-
-			//if target is straight ahead
-			if(fabs(fabs(dq-temp2)-pi)<0.15f){
-				capture_man[q].left=false;
-				capture_man[q].right=false;
-			}
-
-			//left and right
-			if(capture_man[q].left_right_timer<0){
-				capture_man[q].left=false;
-				capture_man[q].right=false;
-				if(negaatio==1){
-					capture_man[q].left=true;
-					capture_man[q].left_right_timer=randDouble(300,700);
+		// Re-pick target every ~600 ms or when current target is dead:
+		// prefer nearest living enemy with line-of-sight, else nearest enemy overall.
+		if (capture_man[q].target < 0 || capture_man[q].target >= 100 ||
+		    capture_man[capture_man[q].target].dead || capture_man[q].targettimer < 0){
+			capture_man[q].targettimer = 600.0f;
+			int bestVisible = -1;
+			float bestVisDistSq = 1e20f;
+			int bestAny = -1;
+			float bestAnyDistSq = 1e20f;
+			for (a = 0; a < 100; a++){
+				if (capture_man[a].dead || capture_man[a].side == capture_man[q].side) continue;
+				float dx = capture_man[a].x - capture_man[q].x;
+				float dz = capture_man[a].z - capture_man[q].z;
+				float dsq = dx * dx + dz * dz;
+				if (dsq < bestAnyDistSq){ bestAnyDistSq = dsq; bestAny = a; }
+				if (dsq < bestVisDistSq && CaptureHasLineOfSight(capture_man[q].x, capture_man[q].z,
+				                                                 capture_man[a].x, capture_man[a].z)){
+					bestVisDistSq = dsq;
+					bestVisible = a;
 				}
-				if(negaatio==-1){
-					capture_man[q].right=true;
-					capture_man[q].left_right_timer=randDouble(300,700);
-				}
-			
+			}
+			capture_man[q].target = (bestVisible != -1) ? bestVisible : bestAny;
 		}
 
-		if(capture_man[q].uptimer<0){
-			capture_man[q].uptimer=randDouble(1000,2000);
-			capture_man[q].up_or_down=1;
-			if(randInt(0,2)==0)
-				capture_man[q].up_or_down=-1;
-		}
-		if(capture_man[q].up_or_down==1)
-			capture_man[q].up=true;
-		if(capture_man[q].up_or_down==-1)
-			capture_man[q].down=true;
+		int tgt = capture_man[q].target;
+		if (tgt < 0 || tgt >= 100 || capture_man[tgt].dead) continue;
 
-		capture_man[q].space=true;
+		float toX = capture_man[tgt].x - capture_man[q].x;
+		float toZ = capture_man[tgt].z - capture_man[q].z;
+		float dist = sqrtf(toX * toX + toZ * toZ);
+		bool hasLOS = CaptureHasLineOfSight(capture_man[q].x, capture_man[q].z,
+		                                    capture_man[tgt].x, capture_man[tgt].z);
+
+		// Smoothly rotate toward target without overshoot.
+		float desired = atan2f(-toZ, toX);
+		float diff = desired - capture_man[q].rotatex;
+		while (diff >  pi) diff -= 2.0f * pi;
+		while (diff < -pi) diff += 2.0f * pi;
+		float maxTurn = 0.0042f * elapsed * pelinopeus;
+		if (diff > maxTurn) capture_man[q].rotatex += maxTurn;
+		else if (diff < -maxTurn) capture_man[q].rotatex -= maxTurn;
+		else capture_man[q].rotatex = desired;
+
+		// Only fire when roughly aimed at target and not blocked by a reactor pillar.
+		if (hasLOS && fabsf(diff) < 0.28f){
+			capture_man[q].space = true;
+		}
+
+		// Periodically flip strafe / flank direction.
+		if (capture_man[q].uptimer < 0){
+			capture_man[q].uptimer = randDouble(1200, 2200);
+			if (capture_man[q].up_or_down == 0) capture_man[q].up_or_down = 1;
+			capture_man[q].up_or_down = -capture_man[q].up_or_down;
+		}
+		float flankSign = (capture_man[q].up_or_down >= 0) ? 1.0f : -1.0f;
+
+		// Steering: flank around pillars when LOS is blocked; otherwise engage & strafe.
+		float mx = 0.0f, mz = 0.0f;
+		if (dist > 1.0f){
+			float dirX = toX / dist;
+			float dirZ = toZ / dist;
+			float perpX = -dirZ * flankSign;
+			float perpZ =  dirX * flankSign;
+			if (!hasLOS){
+				mx = dirX * 0.5f + perpX * 1.0f;
+				mz = dirZ * 0.5f + perpZ * 1.0f;
+			} else {
+				if (dist > 360.0f) { mx += dirX; mz += dirZ; }
+				else if (dist < 160.0f) { mx -= dirX; mz -= dirZ; }
+				mx += perpX * 0.6f;
+				mz += perpZ * 0.6f;
+			}
+		}
+
+		// Gentle separation from nearby squadmates so AI doesn't stack.
+		for (a = 0; a < 100; a++){
+			if (a == q || capture_man[a].dead || capture_man[a].side != capture_man[q].side) continue;
+			float sx = capture_man[q].x - capture_man[a].x;
+			float sz = capture_man[q].z - capture_man[a].z;
+			float dsq = sx * sx + sz * sz;
+			if (dsq > 1.0f && dsq < 75.0f * 75.0f){
+				float d2 = sqrtf(dsq);
+				float push = (75.0f - d2) / 75.0f;
+				mx += (sx / d2) * push * 1.2f;
+				mz += (sz / d2) * push * 1.2f;
+			}
+		}
+
+		aiMoveX[q] = mx;
+		aiMoveZ[q] = mz;
 	}
 
 	//men
@@ -9442,39 +9523,17 @@ void render_capture(void){//renders the capture scene
 				capture_man[q].rotatex = atan2f(-mvZ, mvX);
 			}
 		} else {
-			if(!capture_man[q].alt){
-				if(capture_man[q].left)capture_man[q].rotatex=capture_man[q].rotatex-0.0027f*elapsed*pelinopeus;
-				if(capture_man[q].right)capture_man[q].rotatex=capture_man[q].rotatex+0.0027f*elapsed*pelinopeus;
-			}
-			else{
-				if(capture_man[q].left){
-					capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex)*0.30f*elapsed*pelinopeus*man_size;
-					capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex)*0.30f*elapsed*pelinopeus*man_size;
-					moved = true;
-				}
-				if(capture_man[q].right){
-					capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi)*0.30f*elapsed*pelinopeus*man_size;
-					capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi)*0.30f*elapsed*pelinopeus*man_size;
-					moved = true;
-				}
-			}
-			if(capture_man[q].up){
-				capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi/2)*0.30f*elapsed*pelinopeus*man_size;
-				capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi/2)*0.30f*elapsed*pelinopeus*man_size;
-				moved = true;
-			}
-			if(capture_man[q].down){
-				capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi/2+pi)*0.30f*elapsed*pelinopeus*man_size;
-				capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi/2+pi)*0.30f*elapsed*pelinopeus*man_size;
+			float mvLen = sqrtf(aiMoveX[q] * aiMoveX[q] + aiMoveZ[q] * aiMoveZ[q]);
+			if (mvLen > 0.05f){
+				float spd = 0.28f * elapsed * pelinopeus * man_size;
+				capture_man[q].x += (aiMoveX[q] / mvLen) * spd;
+				capture_man[q].z += (aiMoveZ[q] / mvLen) * spd;
 				moved = true;
 			}
 		}
 		while(capture_man[q].rotatex<0)capture_man[q].rotatex=capture_man[q].rotatex+2*pi;
 		while(capture_man[q].rotatex>2*pi)capture_man[q].rotatex=capture_man[q].rotatex-2*pi;
-		if(capture_man[q].x<-455){capture_man[q].x=-455;capture_man[q].targettimer=10000;capture_man[q].target=capture_man[q].targetfar;capture_man[q].uptimer=randDouble(1000,2000);capture_man[q].up_or_down=capture_man[q].up_or_down*-1;}
-		if(capture_man[q].x>500){capture_man[q].x=500;capture_man[q].targettimer=10000;capture_man[q].target=capture_man[q].targetfar;capture_man[q].uptimer=randDouble(1000,2000);capture_man[q].up_or_down=capture_man[q].up_or_down*-1;}
-		if(capture_man[q].z<-540){capture_man[q].z=-540;capture_man[q].targettimer=10000;capture_man[q].target=capture_man[q].targetfar;capture_man[q].uptimer=randDouble(1000,2000);capture_man[q].up_or_down=capture_man[q].up_or_down*-1;}
-		if(capture_man[q].z>620){capture_man[q].z=620;capture_man[q].targettimer=10000;capture_man[q].target=capture_man[q].targetfar;capture_man[q].uptimer=randDouble(1000,2000);capture_man[q].up_or_down=capture_man[q].up_or_down*-1;}
+		CapturePushOutOfPillars(capture_man[q].x, capture_man[q].z, 22.0f);
 
 		
 
@@ -9652,6 +9711,19 @@ void render_capture(void){//renders the capture scene
 			bullet[q].dead=true;
 			continue;
 		}
+		float pillarHitX, pillarHitZ;
+		if (CaptureSegmentHitsPillar(bullet[q].position2.x, bullet[q].position2.z,
+		                             bullet[q].position.x, bullet[q].position.z,
+		                             &pillarHitX, &pillarHitZ)){
+			savusta(0.9f, randDouble(0.15f, 0.35f), 0.004f, true, randDouble(250, 500),
+			        pillarHitX, 0, pillarHitZ, 0, randDouble(-pi, pi), 0, 0, 0, 0, 0);
+			savusta(0.5f, randDouble(0.1f, 0.25f), 0.002f, true, randDouble(800, 1400),
+			        pillarHitX, 0, pillarHitZ, 2, randDouble(-pi, pi), 0, 0,
+			        randDouble(-0.04f, 0.04f), 0, randDouble(-0.04f, 0.04f));
+			playsound(10, 0.35f, 0, 0, 0, 0);
+			bullet[q].dead = true;
+			continue;
+		}
 		
 		matriisi->LoadIdentity();	
 		matriisi->TranslateLocal(bullet[q].position.x,0,bullet[q].position.z);	
@@ -9681,6 +9753,7 @@ void render_capture(void){//renders the capture scene
 
 			bullet[q].dead=true;
 			capture_man[a].energy=capture_man[a].energy-10;
+			break;
 
 		}
 	}
