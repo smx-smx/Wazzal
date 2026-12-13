@@ -477,6 +477,14 @@ public:
         return D3D_OK;
     }
     virtual HRESULT GetDirect3D(IDirect3D9** ppD3D9);
+    virtual HRESULT GetCreationParameters(D3DDEVICE_CREATION_PARAMETERS* pParameters) {
+        if (!pParameters) return D3DERR_INVALIDCALL;
+        pParameters->AdapterOrdinal = D3DADAPTER_DEFAULT;
+        pParameters->DeviceType = D3DDEVTYPE_HAL;
+        pParameters->hFocusWindow = NULL;
+        pParameters->BehaviorFlags = D3DCREATE_SOFTWARE_VERTEXPROCESSING;
+        return S_OK;
+    }
     virtual HRESULT GetDeviceCaps(D3DCAPS9* pCaps) {
         if (!pCaps) return D3DERR_INVALIDCALL;
         memset(pCaps, 0, sizeof(*pCaps));

@@ -267,6 +267,13 @@ typedef struct _D3DDISPLAYMODE {
     D3DFORMAT Format;
 } D3DDISPLAYMODE;
 
+typedef struct _D3DDEVICE_CREATION_PARAMETERS {
+    UINT       AdapterOrdinal;
+    D3DDEVTYPE DeviceType;
+    HWND       hFocusWindow;
+    DWORD      BehaviorFlags;
+} D3DDEVICE_CREATION_PARAMETERS;
+
 typedef struct _D3DPRESENT_PARAMETERS_ {
     UINT                BackBufferWidth;
     UINT                BackBufferHeight;
@@ -402,6 +409,7 @@ struct IDirect3DDevice9 {
     virtual HRESULT TestCooperativeLevel() = 0;
     virtual HRESULT Reset(D3DPRESENT_PARAMETERS* pPresentationParameters) = 0;
     virtual HRESULT GetDirect3D(IDirect3D9** ppD3D9) = 0;
+    virtual HRESULT GetCreationParameters(D3DDEVICE_CREATION_PARAMETERS* pParameters) = 0;
     virtual HRESULT GetDeviceCaps(D3DCAPS9* pCaps) = 0;
     virtual HRESULT BeginScene() = 0;
     virtual HRESULT EndScene() = 0;
