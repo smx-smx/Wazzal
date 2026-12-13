@@ -7,13 +7,13 @@
 // Copyright (c) 1997-2000 Microsoft Corporation. All rights reserved
 //-----------------------------------------------------------------------------
 #define STRICT
-#include "stdafx.h"
+#include "StdAfx.h"
 #include <windows.h>
 #include <mmsystem.h>
 #include <tchar.h>
 #include <stdio.h> 
 #include <stdarg.h>
-#include "DXUtil.h"
+#include "dxutil.h"
 
 
 

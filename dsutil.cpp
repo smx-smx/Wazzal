@@ -9,13 +9,13 @@
 //-----------------------------------------------------------------------------
 //#define STRICT
 
-#include "stdafx.h"
+#include "StdAfx.h"
 //#include <windows.h>
 //#include <mmsystem.h>
 #include <dxerr8.h>
 //#include <dsound.h>
-#include "DSUtil.h"
-#include "DXUtil.h"
+#include "dsutil.h"
+#include "dxutil.h"
 
 
 

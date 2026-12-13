@@ -1,6 +1,6 @@
 // Stars.cpp : Defines the entry point for the application.
 
-#include "stdafx.h"
+#include "StdAfx.h"
 #include "resource.h"
 #include "Stars.h"
 
@@ -61,7 +61,7 @@ static void ApplyWindowStyle(void)
 		SetCursor(LoadCursor(NULL, IDC_ARROW));
 	} else {
 		SetWindowLong(hWnd, GWL_STYLE, WS_MAXIMIZE | WS_VISIBLE | WS_POPUP);
-		ShowCursor(FALSE);
+		while (ShowCursor(FALSE) >= 0) { }
 		SetCursor(NULL);
 	}
 }
@@ -75,7 +75,7 @@ static void ApplyDeviceCursor(void)
 		while (ShowCursor(TRUE) < 0) { }
 		SetCursor((HCURSOR)mouse_cursor);
 	} else {
-		ShowCursor(FALSE);
+		while (ShowCursor(FALSE) >= 0) { }
 		SetCursor(NULL);
 	}
 }
@@ -427,7 +427,7 @@ void init(void)
 	
 	//alustaa 3d:n	
 	if (!windowed_mode) {
-		ShowCursor(false);
+		while (ShowCursor(FALSE) >= 0) { }
 		SetCursor(NULL);
 	}
 	LoadCursor(NULL, IDC_ARROW);
@@ -2187,12 +2187,12 @@ bool Render(void)
 
 	if(!windowed_mode){
 	if((pelivaihe==7)&&(!cursor_shown)){
-		ShowCursor(TRUE);
+		while (ShowCursor(TRUE) < 0) { }
 		SetCursor((HCURSOR)mouse_cursor);
 		cursor_shown=true;
 	}
 	if((pelivaihe!=7)&&(cursor_shown)){
-		ShowCursor(FALSE);
+		while (ShowCursor(FALSE) >= 0) { }
 		cursor_shown=false;
 	}
 	}
@@ -12261,6 +12261,8 @@ void clean_display(void){
 	//SAFE_DELETE_ARRAY(tausta);
 	for (int q=0; q<materiaa; q++)
 		SAFE_RELEASE(tausta[q]);
+	for (int q=0; q<numkuvia; q++)
+		SAFE_RELEASE(kuvia[q]);
 	SAFE_DELETE_ARRAY(kuvia);
 	SAFE_DELETE_ARRAY(mat);
 	//RELEASE(m_pDevice);

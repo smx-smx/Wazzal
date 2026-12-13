@@ -22,8 +22,8 @@
 #include <dshow.h>
 #include <malloc.h>
 #include <mmreg.h>
-#include "DSUtil.h"
-#include "DXUtil.h"
+#include "dsutil.h"
+#include "dxutil.h"
 using namespace std;
 
 
@@ -34,8 +34,8 @@ using namespace std;
 #include <dxerr8.h>
 #include <dsound.h>
 #include "resource.h"
-#include "DSUtil.h"
-#include "DXUtil.h"*/
+#include "dsutil.h"
+#include "dxutil.h"*/
 
 #define D3DFVF_WVERTEX (D3DFVF_XYZ|D3DFVF_NORMAL | D3DFVF_TEX1|D3DFVF_TEXCOORDSIZE2(0))
 
