@@ -9693,6 +9693,35 @@ void render_capture(void){//renders the capture scene
 	float came=-atan2f(-kameray2+kameray1,sqrtf((sqr(-kameraz2+kameraz1)+sqr(-kamerax2+kamerax1))));	
 	rendersmoke(camq,camw,came);
 
+	// HUD: per-unit health numbers (matching battle mode) and top status bar.
+	for (q = 0; q < 100; q++){
+		if (capture_man[q].dead) continue;
+		float sx = 512.0f - capture_man[q].z * (512.0f / capHalfW);
+		float sy = 384.0f - capture_man[q].x * (384.0f / capHalfH);
+		int hp = (int)capture_man[q].energy;
+		if (hp < 0) hp = 0;
+		sprintf(temprivi, "%d", hp);
+		if (q == capture_player){
+			kirjota(0.75f, 0.25f, 1.0f, 0.25f, sx - 12.0f, sy + 20.0f, 0, temprivi);
+		} else if (capture_man[q].side == 0){
+			kirjota(0.7f, 0.7f, 0.85f, 1.0f, sx - 12.0f, sy + 20.0f, 0, temprivi);
+		} else {
+			kirjota(0.7f, 1.0f, 0.35f, 0.35f, sx - 10.0f, sy + 20.0f, 0, temprivi);
+		}
+	}
+	sprintf(temprivi, "Crew: %d", sides[0]);
+	kirjota(1.0f, 0.4f, 1.0f, 0.4f, 120.0f, 14.0f, 0, temprivi);
+	if (capture_player >= 0 && capture_player < 100 && !capture_man[capture_player].dead){
+		int php = (int)capture_man[capture_player].energy;
+		if (php < 0) php = 0;
+		float frac = (float)php / 130.0f;
+		if (frac > 1.0f) frac = 1.0f;
+		sprintf(temprivi, "HP: %d", php);
+		kirjota(1.0f, 1.0f - frac * 0.7f, 0.25f + frac * 0.75f, 0.25f, 465.0f, 14.0f, 0, temprivi);
+	}
+	sprintf(temprivi, "Defenders: %d", sides[1]);
+	kirjota(1.0f, 1.0f, 0.4f, 0.4f, 770.0f, 14.0f, 0, temprivi);
+
 	//who wins
 	if(pelivaihe2==0){
 		//defender wins (including mutual elimination)
