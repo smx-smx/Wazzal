@@ -1979,6 +1979,8 @@ void luekeyb(void)
 						else{
 							pelivaihe=3;
 							pelivaihe2=0;
+							capture_player=0;
+							capture_mouse_aim=false;
 							shipslot_battle[0]=shipslot_battle[dialog_choice];
 							dialog.randomship=shipslot_battle[dialog_choice];//for giving the ship after the battle
 							dialog.randomship.energy=randDouble(20,30);//ship is damaged after capture						
@@ -1988,6 +1990,7 @@ void luekeyb(void)
 							}
 							//init ship capturing men
 							for(q=0;q<100;q++){
+								ZeroMemory(&capture_man[q],sizeof(man));
 								capture_man[q].dead=true;
 							}
 							for(q=0;q<3;q++){
@@ -2049,29 +2052,41 @@ void luekeyb(void)
 				pelinopeus=1.0f;
 				break;
 			}
-			//right
-			if (KEYDOWN(buffer,  DIK_RIGHT )){
-				capture_man[0].right=true;
+			//switch controlled crewman (Switch Ship key or Tab)
+			if ((!KEYDOWN(buffer, key[7]) && KEYDOWN(buffer2, key[7])) ||
+			    (!KEYDOWN(buffer, DIK_TAB) && KEYDOWN(buffer2, DIK_TAB))){
+				for (int step=1; step<=100; step++){
+					int cand = (capture_player + step) % 100;
+					if (!capture_man[cand].dead && capture_man[cand].side == 0){
+						capture_player = cand;
+						capture_man[cand].left = false;
+						capture_man[cand].right = false;
+						capture_man[cand].up = false;
+						capture_man[cand].down = false;
+						capture_man[cand].space = false;
+						break;
+					}
+				}
 			}
-			//left
-			if (KEYDOWN(buffer,  DIK_LEFT )){
-				capture_man[0].left=true;
-			}
-			//up
-			if (KEYDOWN(buffer,  DIK_UP )){
-				capture_man[0].up=true;
-			}
-			//down
-			if (KEYDOWN(buffer,  DIK_DOWN )){
-				capture_man[0].down=true;
-			}
-			//space
-			if (KEYDOWN(buffer,  DIK_SPACE )){
-				capture_man[0].space=true;
-			}
-			//alt
-			if(KEYDOWN(buffer,  DIK_LMENU)||KEYDOWN(buffer,  DIK_RMENU)){
-				capture_man[0].alt=true;
+			if (capture_player >= 0 && capture_player < 100 && !capture_man[capture_player].dead){
+				if (KEYDOWN(buffer, DIK_RIGHT) || KEYDOWN(buffer, DIK_D) || KEYDOWN(buffer, key[4])){
+					capture_man[capture_player].right = true;
+				}
+				if (KEYDOWN(buffer, DIK_LEFT) || KEYDOWN(buffer, DIK_A) || KEYDOWN(buffer, key[3])){
+					capture_man[capture_player].left = true;
+				}
+				if (KEYDOWN(buffer, DIK_UP) || KEYDOWN(buffer, DIK_W) || KEYDOWN(buffer, key[1])){
+					capture_man[capture_player].up = true;
+				}
+				if (KEYDOWN(buffer, DIK_DOWN) || KEYDOWN(buffer, DIK_S) || KEYDOWN(buffer, key[2])){
+					capture_man[capture_player].down = true;
+				}
+				if (KEYDOWN(buffer, DIK_SPACE) || KEYDOWN(buffer, key[5]) || mouse_button_0){
+					capture_man[capture_player].space = true;
+				}
+				if (mouse_button_0){
+					capture_mouse_aim = true;
+				}
 			}
 			break;
 		   }
@@ -2300,12 +2315,12 @@ bool Render(void)
 
 
 	if(!windowed_mode){
-	if((pelivaihe==7)&&(!cursor_shown)){
+	if(((pelivaihe==7)||(pelivaihe==3))&&(!cursor_shown)){
 		while (ShowCursor(TRUE) < 0) { }
 		SetCursor((HCURSOR)mouse_cursor);
 		cursor_shown=true;
 	}
-	if((pelivaihe!=7)&&(cursor_shown)){
+	if(((pelivaihe!=7)&&(pelivaihe!=3))&&(cursor_shown)){
 		while (ShowCursor(FALSE) >= 0) { }
 		cursor_shown=false;
 	}
@@ -2434,8 +2449,8 @@ bool Render(void)
 				kirjota(1,-1,-1,-1,120,190,50,"There is no help for this screen. Refer to the help in the lower portion of the display.");
 				break;
 			case 3:
-				kirjota(1,-1,-1,-1,120,190,50,"This is the ship capturing screen. You control one of the three squad members attempting to capture the enemy ship. The enemy troops are marked red, your troops are grey. The soldier you control has a green outline. If you manage to kill all enemy troops, you get the ship at your disposal.");
-				kirjota(1,-1,-1,-1,120,278,50,"Controls: To fire your weapon, press space. You can move sidewards using the alt key. Note: These keys are not configurable.");
+				kirjota(1,-1,-1,-1,120,190,50,"This is the ship capturing screen. You control one of your boarding squad attempting to capture the enemy ship. The enemy troops are marked red, your troops are grey, and the soldier you control has a green outline. Eliminate all defenders to claim the ship.");
+				kirjota(1,-1,-1,-1,120,296,50,"Controls: Move with WASD or arrow keys, aim with the mouse, and fire with Left Click or Space. Press 3 or Tab to switch squad members, or Escape to open the menu.");
 				break;
 			case 4:
 				kirjota(1,-1,-1,-1,120,190,50,"There is no help for this screen.");
@@ -9154,7 +9169,7 @@ void render_ships(void){
 		if(options[4])//easy mode
 			kirjota(1,-1,-1,-1,272,418,17,"Captain, you may now select one ship you wish to capture. Since you´ve set easy mode, you don´t need to fight for the ship - it´s captured automatically. Press esc to not capture a ship at all.");
 		else
-			kirjota(1,-1,-1,-1,272,418,17,"Captain, you may now select one ship you wish to attemp to capture. While capturing use space key to shoot, alt to strafe and arrow keys to navigate. Press esc to not capture a ship at all.");
+			kirjota(1,-1,-1,-1,272,418,17,"Captain, you may now select one ship you wish to attempt to capture. While boarding, move with WASD or arrow keys, aim with the mouse, and fire with Left Click or Space. Press esc to not capture a ship at all.");
 	}
 	if(pelivaihe2==2){//choose ship to repair
 		strcpy(rivi,"Choose the ship to repair/sell. Press enter to repair, s to sell. Press esc to exit. Current cash: ");
@@ -9231,8 +9246,43 @@ void render_capture(void){//renders the capture scene
 	m_pDevice->SetRenderState(D3DRS_ZENABLE ,TRUE);
 
 
-	//think
-	for (q=1; q<100; q++){
+	// Auto-select a surviving friendly crewman if current one died.
+	if (capture_player < 0 || capture_player >= 100 ||
+	    capture_man[capture_player].dead || capture_man[capture_player].side != 0){
+		capture_player = -1;
+		for (q = 0; q < 100; q++){
+			if (!capture_man[q].dead && capture_man[q].side == 0){
+				capture_player = q;
+				capture_man[q].left = false;
+				capture_man[q].right = false;
+				capture_man[q].up = false;
+				capture_man[q].down = false;
+				capture_man[q].space = false;
+				break;
+			}
+		}
+	}
+
+	// Read mouse cursor position and project to the y = 0 arena plane.
+	POINT ptCursor;
+	GetCursorPos(&ptCursor);
+	ScreenToClient(hWnd, &ptCursor);
+	float capMouseX = (float)ptCursor.x / (float)SCREEN_WIDTH * 1024.0f;
+	float capMouseY = (float)ptCursor.y / (float)SCREEN_HEIGHT * 768.0f;
+	if ((int)capMouseX != (int)mousex2 || (int)capMouseY != (int)mousey2){
+		capture_mouse_aim = true;
+	}
+	mousex2 = capMouseX;
+	mousey2 = capMouseY;
+
+	const float capHalfH = 1000.0f / 1.7320508f; // 1000 * tan(30 deg)
+	const float capHalfW = capHalfH * aspect;
+	float capAimX = (384.0f - capMouseY) * (capHalfH / 384.0f);
+	float capAimZ = (512.0f - capMouseX) * (capHalfW / 512.0f);
+
+	//think (AI for every crewman except the currently player-controlled one)
+	for (q=0; q<100; q++){
+		if(q==capture_player)continue;
 		if(capture_man[q].dead)continue;
 		capture_man[q].targettimer=capture_man[q].targettimer-elapsed*pelinopeus;
 		capture_man[q].uptimer=capture_man[q].uptimer-elapsed*pelinopeus;
@@ -9351,30 +9401,76 @@ void render_capture(void){//renders the capture scene
 		sides[capture_man[q].side]++;
 
 		//move
-		if(!capture_man[q].alt){
-			if(capture_man[q].left)capture_man[q].rotatex=capture_man[q].rotatex-0.0027f*elapsed*pelinopeus;
-			if(capture_man[q].right)capture_man[q].rotatex=capture_man[q].rotatex+0.0027f*elapsed*pelinopeus;
-		}
-		else{
-			if(capture_man[q].left){
-				capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex)*0.30f*elapsed*pelinopeus*man_size;
-				capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex)*0.30f*elapsed*pelinopeus*man_size;
+		bool moved = false;
+		if (q == capture_player){
+			// Direct 8-way screen-aligned movement (+X is screen up, -Z is screen right).
+			float mvX = 0.0f;
+			float mvZ = 0.0f;
+			if (capture_man[q].up)    mvX += 1.0f;
+			if (capture_man[q].down)  mvX -= 1.0f;
+			if (capture_man[q].left)  mvZ += 1.0f;
+			if (capture_man[q].right) mvZ -= 1.0f;
+			float mvLen = sqrtf(mvX * mvX + mvZ * mvZ);
+			if (mvLen > 0.001f){
+				float spd = 0.36f * elapsed * pelinopeus * man_size;
+				capture_man[q].x += (mvX / mvLen) * spd;
+				capture_man[q].z += (mvZ / mvLen) * spd;
+				moved = true;
 			}
-			if(capture_man[q].right){
-				capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi)*0.30f*elapsed*pelinopeus*man_size;
-				capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi)*0.30f*elapsed*pelinopeus*man_size;
+			// Aim toward mouse cursor; keyboard-only fallback aims at nearest enemy or move dir.
+			if (capture_mouse_aim){
+				float adx = capAimX - capture_man[q].x;
+				float adz = capAimZ - capture_man[q].z;
+				if (adx * adx + adz * adz > 1.0f){
+					capture_man[q].rotatex = atan2f(-adz, adx);
+				}
+			} else if (capture_man[q].space){
+				int bestEnemy = -1;
+				float bestDistSq = 1e20f;
+				for (a = 0; a < 100; a++){
+					if (capture_man[a].dead || capture_man[a].side == capture_man[q].side) continue;
+					float edx = capture_man[a].x - capture_man[q].x;
+					float edz = capture_man[a].z - capture_man[q].z;
+					float dsq = edx * edx + edz * edz;
+					if (dsq < bestDistSq){ bestDistSq = dsq; bestEnemy = a; }
+				}
+				if (bestEnemy != -1){
+					capture_man[q].rotatex = atan2f(-(capture_man[bestEnemy].z - capture_man[q].z),
+					                                capture_man[bestEnemy].x - capture_man[q].x);
+				}
+			} else if (mvLen > 0.001f){
+				capture_man[q].rotatex = atan2f(-mvZ, mvX);
+			}
+		} else {
+			if(!capture_man[q].alt){
+				if(capture_man[q].left)capture_man[q].rotatex=capture_man[q].rotatex-0.0027f*elapsed*pelinopeus;
+				if(capture_man[q].right)capture_man[q].rotatex=capture_man[q].rotatex+0.0027f*elapsed*pelinopeus;
+			}
+			else{
+				if(capture_man[q].left){
+					capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex)*0.30f*elapsed*pelinopeus*man_size;
+					capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex)*0.30f*elapsed*pelinopeus*man_size;
+					moved = true;
+				}
+				if(capture_man[q].right){
+					capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi)*0.30f*elapsed*pelinopeus*man_size;
+					capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi)*0.30f*elapsed*pelinopeus*man_size;
+					moved = true;
+				}
+			}
+			if(capture_man[q].up){
+				capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi/2)*0.30f*elapsed*pelinopeus*man_size;
+				capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi/2)*0.30f*elapsed*pelinopeus*man_size;
+				moved = true;
+			}
+			if(capture_man[q].down){
+				capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi/2+pi)*0.30f*elapsed*pelinopeus*man_size;
+				capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi/2+pi)*0.30f*elapsed*pelinopeus*man_size;
+				moved = true;
 			}
 		}
-		if(capture_man[q].up){
-			capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi/2)*0.30f*elapsed*pelinopeus*man_size;
-			capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi/2)*0.30f*elapsed*pelinopeus*man_size;
-		}
-		if(capture_man[q].down){
-			capture_man[q].x=capture_man[q].x+sinf(capture_man[q].rotatex+pi/2+pi)*0.30f*elapsed*pelinopeus*man_size;
-			capture_man[q].z=capture_man[q].z+cosf(capture_man[q].rotatex+pi/2+pi)*0.30f*elapsed*pelinopeus*man_size;
-		}
-		if(capture_man[q].rotatex<0)capture_man[q].rotatex=capture_man[q].rotatex+2*pi;
-		if(capture_man[q].rotatex>2*pi)capture_man[q].rotatex=capture_man[q].rotatex-2*pi;
+		while(capture_man[q].rotatex<0)capture_man[q].rotatex=capture_man[q].rotatex+2*pi;
+		while(capture_man[q].rotatex>2*pi)capture_man[q].rotatex=capture_man[q].rotatex-2*pi;
 		if(capture_man[q].x<-455){capture_man[q].x=-455;capture_man[q].targettimer=10000;capture_man[q].target=capture_man[q].targetfar;capture_man[q].uptimer=randDouble(1000,2000);capture_man[q].up_or_down=capture_man[q].up_or_down*-1;}
 		if(capture_man[q].x>500){capture_man[q].x=500;capture_man[q].targettimer=10000;capture_man[q].target=capture_man[q].targetfar;capture_man[q].uptimer=randDouble(1000,2000);capture_man[q].up_or_down=capture_man[q].up_or_down*-1;}
 		if(capture_man[q].z<-540){capture_man[q].z=-540;capture_man[q].targettimer=10000;capture_man[q].target=capture_man[q].targetfar;capture_man[q].uptimer=randDouble(1000,2000);capture_man[q].up_or_down=capture_man[q].up_or_down*-1;}
@@ -9383,7 +9479,7 @@ void render_capture(void){//renders the capture scene
 		
 
 		//legs
-		if((capture_man[q].up)||(capture_man[q].down))
+		if(moved)
 		if(capture_man[q].legtimer>0)capture_man[q].legtimer=capture_man[q].legtimer-0.01f*0.36f*elapsed*pelinopeus;
 		if(capture_man[q].legtimer<0){
 			if(capture_man[q].leg==0)
@@ -9448,7 +9544,7 @@ void render_capture(void){//renders the capture scene
 			matriisi->ScaleLocal(2*man_size,2*man_size,2*man_size);
 
 				
-				if(q==0){
+				if(q==capture_player){
 					matriisi->Push();							
 					matriisi->ScaleLocal(1.1f,1.1f,1.1f);
 					m_pDevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE );
@@ -9505,8 +9601,33 @@ void render_capture(void){//renders the capture scene
 	}
 
 	
-	capture_man[0].left=false;
-	capture_man[0].right=false;
+	if (capture_player >= 0 && capture_player < 100){
+		capture_man[capture_player].left=false;
+		capture_man[capture_player].right=false;
+	}
+
+	// Draw aiming crosshair at mouse world position.
+	if (capture_mouse_aim && capture_player >= 0 && pelivaihe2 == 0){
+		pvertex cross[4];
+		const float cs = 20.0f;
+		cross[0].position.x = capAimX - cs; cross[0].position.y = 0; cross[0].position.z = capAimZ; cross[0].u = 0.5f; cross[0].v = 0.5f;
+		cross[1].position.x = capAimX + cs; cross[1].position.y = 0; cross[1].position.z = capAimZ; cross[1].u = 0.5f; cross[1].v = 0.5f;
+		cross[2].position.x = capAimX; cross[2].position.y = 0; cross[2].position.z = capAimZ - cs; cross[2].u = 0.5f; cross[2].v = 0.5f;
+		cross[3].position.x = capAimX; cross[3].position.y = 0; cross[3].position.z = capAimZ + cs; cross[3].u = 0.5f; cross[3].v = 0.5f;
+
+		D3DMATERIAL9 crossMat;
+		ZeroMemory(&crossMat, sizeof(D3DMATERIAL9));
+		crossMat.Ambient.r = 1.0f; crossMat.Ambient.g = 1.0f; crossMat.Ambient.b = 1.0f; crossMat.Ambient.a = 1.0f;
+		matriisi->LoadIdentity();
+		m_pDevice->SetTransform(D3DTS_WORLD, matriisi->GetTop());
+		m_pDevice->SetMaterial(&crossMat);
+		m_pDevice->SetTexture(0, NULL);
+		m_pDevice->SetRenderState(D3DRS_AMBIENT, D3DCOLOR_RGBA(80, 255, 80, 255));
+		m_pDevice->SetRenderState(D3DRS_ZENABLE, FALSE);
+		m_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+		m_pDevice->SetFVF(D3DFVF_XYZ | D3DFVF_TEX1 | D3DFVF_TEXCOORDSIZE2(0));
+		m_pDevice->DrawPrimitiveUP(D3DPT_LINELIST, 2, cross, sizeof(pvertex));
+	}
 	
 	//bullets
 	m_pDevice->SetRenderState(D3DRS_ZENABLE,FALSE);

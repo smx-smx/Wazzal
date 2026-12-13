@@ -596,6 +596,8 @@ void startApplication(HINSTANCE hInstance);
 		int leg;
 	};
 	man capture_man[100];
+	int capture_player;
+	bool capture_mouse_aim;
 	float capture_end_timer;
 
 
